@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from api.supports import Support
+from api.config import Support
 
 
 @pytest.mark.parametrize(

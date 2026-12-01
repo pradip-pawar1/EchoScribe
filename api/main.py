@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from api.config import ExecuationTest
 
 app = FastAPI()
 
@@ -7,5 +8,3 @@ def home() -> dict:
     return {
         "Wlecome to Whisper Transcript"
     }
-
-    

@@ -24,7 +24,7 @@ class Ask:
             except ValueError:
                 print("Please enter a valid number.")
 
-    def source(self, trans_type: str) -> str:
+    def source(self, trans_type: str) -> Path:
         """Returns a valid source file or folder."""
 
         while True:
@@ -39,7 +39,7 @@ class Ask:
             if trans_type == "single file":
                 if candidate.is_file():
                     if candidate.suffix.lower() in self.VIDEO_EXTENSIONS:
-                        return str(candidate.resolve())
+                        return Path(candidate.resolve())
 
                     print("Unsupported file extension.")
                 else:
@@ -47,10 +47,10 @@ class Ask:
 
             elif trans_type == "batch folder":
                 if candidate.is_dir():
-                    return str(candidate.resolve())
+                    return Path(candidate.resolve())
                 print("Invalid folder path. Try again.")
 
-    def destination(self, trans_type: str) -> str:
+    def destination(self, trans_type: str) -> Path:
         """Validates and prepares the output location."""
 
         while True:
@@ -76,7 +76,7 @@ class Ask:
                         continue
 
                     candidate.mkdir(parents=True, exist_ok=True)
-                return str(candidate.resolve())
+                return Path(candidate.resolve())
             
             except OSError as exc:
                 print(f"Invalid destination: {exc}")
