@@ -1,8 +1,4 @@
 from faster_whisper import WhisperModel
-# from config import ExecutionTest
-
-# execuation = ExecutionTest()
-# configs = execuation.collect_config()
 
 class SingleFile:
     '''Transcribe the single file'''
