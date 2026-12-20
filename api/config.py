@@ -50,11 +50,12 @@ class Ask:
                     return Path(candidate.resolve())
                 print("Invalid folder path. Try again.")
 
-    def destination(self, trans_type: str) -> Path:
-        """Validates and prepares the output location."""
+
+    def destination(self) -> Path:
+        """Validates and prepares the output directory."""
 
         while True:
-            raw_path = input("Enter destination path: ").strip().strip('"').strip("'")
+            raw_path = input("Enter destination folder: ").strip().strip('"').strip("'")
 
             if not raw_path:
                 print("Path cannot be empty.")
@@ -63,23 +64,16 @@ class Ask:
             candidate = Path(raw_path).expanduser()
 
             try:
-                if trans_type == "single file":
-                    if candidate.exists() and candidate.is_dir():
-                        print("Please provide a transcript file path.")
-                        continue
+                if candidate.exists() and not candidate.is_dir():
+                    print("Destination must be a folder.")
+                    continue
 
-                    candidate.parent.mkdir(parents=True, exist_ok=True)
+                candidate.mkdir(parents=True, exist_ok=True)
+                return candidate.resolve()
 
-                else:
-                    if candidate.exists() and not candidate.is_dir():
-                        print("Destination must be a folder.")
-                        continue
-
-                    candidate.mkdir(parents=True, exist_ok=True)
-                return Path(candidate.resolve())
-            
             except OSError as exc:
                 print(f"Invalid destination: {exc}")
+
 
     def select_model(self) -> str:
         """Returns the selected Whisper model."""
