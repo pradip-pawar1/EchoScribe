@@ -61,7 +61,6 @@ class SingleFile:
             "transcript": str(transcript_file),
             "lanuage": info.language,
             "duration": info.duration,
-            # "elapsed_time": round(elapsed, 2)
         }
 
 
