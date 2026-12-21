@@ -3,16 +3,16 @@ from pydantic import BaseModel
 from pydantic import Field, field_validator
 from pathlib import Path
 
-from engine import SingleFile
+from engine import SingleFile, BatchFolder
 from config import Ask
 
 inputs = Ask()
 app = FastAPI()
 
-class SingleFileRequest(BaseModel):
-    source : Path = Field(..., examples=["c:user/xyz/documents.mp4"])
+class TranscriptRequest(BaseModel):
+    source      : Path = Field(..., examples=["c:user/xyz/documents.mp4"])
     destination : Path = Field(..., examples=["c:user/xyz/saves"])
-    model : str = Field("base", examples=["tiny", "small", "medium", "large"])
+    model       : str = Field("base", examples=["tiny", "small", "medium", "large"])
 
     @field_validator("model")
     @classmethod
@@ -25,7 +25,7 @@ class SingleFileRequest(BaseModel):
                 f"model must be from {MODELS}"
             )
         return value.lower()
-
+    
 
 @app.get('/')
 def home() -> dict:
@@ -34,16 +34,16 @@ def home() -> dict:
     }
 
 @app.post('/transcribe/singlefile')
-def single_file(requests: SingleFileRequest):
+def single_file(requests: TranscriptRequest):
     '''Method will transcribe the single file'''
 
     hardware = inputs.get_hardware_options()
     configs = {
-        "source": requests.source,
-        "output": requests.destination,
-        "model": requests.model,
-        "device": hardware["default_device"],
-        "compute_type": hardware["default_compute_type"]
+        "source"        : requests.source,
+        "output"        : requests.destination,
+        "model"         : requests.model,
+        "device"        : hardware["default_device"],
+        "compute_type"  : hardware["default_compute_type"]
     }
 
     engine = SingleFile(configs)
@@ -57,5 +57,34 @@ def single_file(requests: SingleFileRequest):
         )
 
     return {
-        "Transcription status": result,
+        "transcription status": result,
+    }
+
+
+@app.post('/transcribe/batchfile')
+def batch_file(requests:TranscriptRequest):
+    '''Method will transcribe the Complete folder'''
+
+    hardware = inputs.get_hardware_options()
+    configs = {
+        "source"        : requests.source,
+        "output"        : requests.destination,
+        "model"         : requests.model,
+        "device"        : hardware["default_device"],
+        "compute_type"  : hardware["default_compute_type"]
+    }
+    
+    engine = BatchFolder(configs)
+
+    try:
+        result = engine.transcription()
+
+    except FileNotFoundError as exp:
+        raise HTTPException(
+            status_code=404,
+            detail=f"File not found \n{str(exp)}"
+        )
+
+    return {
+        "transcription status" : result
     }
