@@ -58,7 +58,6 @@ class SingleFile:
         print(f"Transcription completed in {elapsed:.2f}S")
 
         return {
-            "status": "completed",
             "file": self.source.name,
             "time": elapsed,
             "transcript": str(transcript_file),
@@ -137,6 +136,13 @@ class BatchFolder:
             elapsed = (time.perf_counter() - file_start)/60
             print(f"Completed : {file_path.name}, Time : {elapsed:.2f}Min")
 
+        return {
+            "time": elapsed,
+            "transcript": files,
+            "lanuage": info.language,
+            "duration": info.duration,
+        }
+
 if __name__ == "__main__":
     from config import ExecutionTest
 
@@ -146,6 +152,3 @@ if __name__ == "__main__":
     # engine1 = SingleFile(configs)
     engine2 = BatchFolder(configs)
     result = engine2.transcription()
-
-    print("\nTranscription Result:")
-    print(result)

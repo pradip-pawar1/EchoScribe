@@ -153,7 +153,7 @@ class ExecutionTest:
         config = {
             "transcription": trans_type,
             "source": self.ask.source(trans_type),
-            "output": self.ask.destination(trans_type),
+            "output": self.ask.destination(),
             "model": self.ask.select_model(),
             "device": self.hardware["default_device"],
             "compute_type": self.hardware["default_compute_type"],
