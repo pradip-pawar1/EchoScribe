@@ -4,10 +4,18 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
-    { name = "Pradip Pawar", email = "pradip.codelabplus@gmail.com" }
+    { name = "Pradip Pawar", email = "pradippawar.dev@gmail.com" }
 ]
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "faster-whisper",
+    "ctranslate2",
+    "PySide6",
+    "requests",
+]
 
 [project.scripts]
 transcription = "transcription:main"
