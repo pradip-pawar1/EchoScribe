@@ -1,154 +1,117 @@
+from pathlib import Path
+from time import perf_counter
 from faster_whisper import WhisperModel
-import time
 
-class SingleFile:
-    '''Transcribe the single file'''
+SUPPORTED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".mp4", ".mkv", ".mov", ".webm"}
 
-    VIDEO_EXTENSIONS = {".mp4", ".mkv", ".mov", ".mp3"}
+
+class TranscriptionEngine:
+    """Shared transcription engine used by both API endpoints."""
 
     def __init__(self, configurations: dict):
         self.configs = configurations
-        self.source = configurations["source"]
-        self.output = configurations["output"]
-
+        self.source = Path(configurations["source"]).expanduser()
+        self.output = Path(configurations["output"]).expanduser()
         self.model = None
 
     def load_model(self):
-        '''Loads the whisper model.'''
-        print(f"Loading {self.configs['model']} model...")
-
         self.model = WhisperModel(
-            self.configs['model'],
+            self.configs["model"],
             device=self.configs["device"],
-            compute_type=self.configs["compute_type"]
+            compute_type=self.configs["compute_type"],
         )
 
-    def transcription(self):
-        '''single file trasncription engine'''
+    def _transcribe_file(self, source: Path, target_name: str | None = None) -> dict:
+        target = self.output / (target_name or f"{source.stem}.txt")
+        if target.exists():
+            return {
+                "file": source.name, 
+                "status": "skipped", 
+                "transcript": str(target)
+                }
 
-        if not self.source.is_file():
-            raise FileNotFoundError(
-                f"Source not found: {self.source}"
-            )
-
-        transcript_file = self.output / f"{self.source.stem}.txt" 
- 
-        if self.model is None:
-            self.load_model()
-
-        print(f"preparing transcription for file {self.source.name}")
-
-        file_start = time.perf_counter()
+        started = perf_counter()
         segments, info = self.model.transcribe(
-            str(self.source),
-            beam_size=1,
+            str(source), 
+            beam_size=1, 
             vad_filter=True
-        )
-
-        with open(transcript_file, "w", encoding="utf-8") as file:
+            )
+        with target.open("w", encoding="utf-8") as output_file:
+            output_file.write(f"Language: {info.language or 'unknown'}\n")
+            output_file.write(f"Duration: {info.duration:.2f}s\n\n")
             for segment in segments:
-                text = (
-                    f"[{segment.start:.2f}s - "
-                    f"{segment.end:.2f}s] {segment.text}\n"
+                output_file.write(
+                    f"[{segment.start:.2f}s - {segment.end:.2f}s] {segment.text.strip()}\n"
                 )
-                file.write(text)
-        elapsed = time.perf_counter() - file_start
-
-        print(f"Transcript saved: {transcript_file.name}")
-        print(f"Transcription completed in {elapsed:.2f}S")
 
         return {
-            "file": self.source.name,
-            "time": elapsed,
-            "transcript": str(transcript_file),
-            "lanuage": info.language,
-            "duration": info.duration,
+            "file": source.name,
+            "status": "completed",
+            "time_seconds": round(perf_counter() - started, 2),
+            "transcript": str(target),
+            "language": info.language,
+            "duration_seconds": info.duration,
         }
 
-class BatchFolder:
-    '''This class will transcribe in bulk'''
-    VIDEO_EXTENSIONS = {".mp4", ".mkv", ".mov", ".mp3"}
-    
-    def __init__(self, configurations: dict):
-        self.configs = configurations
-        self.source = configurations["source"]
-        self.output = configurations["output"]
-
-        self.model = None
-
-    def load_model(self):
-        '''Loads the whisper model.'''
-        print(f"Loading {self.configs['model']} model...")
-
-        self.model = WhisperModel(
-            self.configs['model'],
-            device=self.configs["device"],
-            compute_type=self.configs["compute_type"]
-        )
-
-    def transcription(self):
-        """Transcribes all supported files in the source folder."""
-
-        if not self.source.is_dir():
-            raise FileNotFoundError(
-                f"Source folder not found: {self.source}"
-            )
-
-        if self.model is None:
-            self.load_model()
+    def transcribe_single(self) -> dict:
+        if not self.source.is_file():
+            raise FileNotFoundError(f"Source file not found: {self.source}")
+        if self.source.suffix.lower() not in SUPPORTED_EXTENSIONS:
+            raise ValueError(f"Unsupported file type: {self.source.suffix}")
 
         self.output.mkdir(parents=True, exist_ok=True)
+        self.load_model()
+        return self._transcribe_file(self.source)
 
-        files = [
-            file_path
-            for file_path in self.source.iterdir()
-            if file_path.is_file()
-            and file_path.suffix.lower() in self.VIDEO_EXTENSIONS
-        ]
+    def transcribe_folder(self) -> dict:
+        if not self.source.is_dir():
+            raise FileNotFoundError(f"Source folder not found: {self.source}")
 
+        files = sorted(
+            path for path in self.source.iterdir()
+            if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS
+        )
+        # Identify files having identical names but different extensions.
+        stem_counts = {}
+
+        for path in files:
+            key = path.stem.casefold()
+            stem_counts[key] = stem_counts.get(key, 0) + 1
         if not files:
-            print("No supported file found")
-            return
+            return {"files_found": 0, "completed": 0, "skipped": 0, "results": []}
 
-        for file_path in files:
-            transcript_file = self.output / f"{file_path.stem}.txt"
+        self.output.mkdir(parents=True, exist_ok=True)
+        self.load_model()
+        results = []
+        for path in files:
+            try:
+                target_name = None
 
-            if transcript_file.exists():
-                print(f"Skipping (already exists): {file_path.name}")
-                continue
+                if stem_counts[path.stem.casefold()] > 1:
+                    target_name = f"{path.stem}_{path.suffix.lstrip('.').lower()}.txt"
 
-            print(f"Transcribing: {file_path.name}...")
-
-            file_start = time.perf_counter()
-            segments, info = self.model.transcribe(
-                str(file_path),
-                beam_size=1,
-                vad_filter=True
-            )
-
-            with open(transcript_file, "w", encoding="utf-8") as file:
-                for segment in segments:
-                    text = (
-                        f"[{segment.start:.2f}s - "
-                        f"{segment.end:.2f}s] {segment.text}\n"
-                    )
-                    file.write(text)
-            elapsed = (time.perf_counter() - file_start)/60
-            print(f"Completed : {file_path.name}, Time : {elapsed:.2f}Min")
+                results.append(
+                    self._transcribe_file(path, target_name)
+                )
+            except Exception as exc:
+                # One corrupt media file should not stop the remaining batch.
+                results.append({"file": path.name, "status": "failed", "error": str(exc)})
 
         return {
-            "time": elapsed,
-            "transcript": files,
-            "lanuage": info.language,
-            "duration": info.duration,
+            "files_found": len(files),
+            "completed": sum(item["status"] == "completed" for item in results),
+            "skipped": sum(item["status"] == "skipped" for item in results),
+            "failed": sum(item["status"] == "failed" for item in results),
+            "results": results,
         }
 
-if __name__ == "__main__":
-    from config import ExecutionTest
 
-    execution = ExecutionTest()
-    configs = execution.collect_config()
+# Keep the existing class names available for existing scripts/imports.
+class SingleFile(TranscriptionEngine):
+    def transcription(self):
+        return self.transcribe_single()
 
-    # engine1 = SingleFile(configs)
-    engine2 = BatchFolder(configs)
-    result = engine2.transcription()
+
+class BatchFolder(TranscriptionEngine):
+    def transcription(self):
+        return self.transcribe_folder()

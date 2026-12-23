@@ -1,0 +1,1 @@
+"""EcoScribe desktop application."""
