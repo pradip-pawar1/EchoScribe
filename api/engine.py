@@ -21,8 +21,8 @@ class TranscriptionEngine:
             compute_type=self.configs["compute_type"],
         )
 
-    def _transcribe_file(self, source: Path) -> dict:
-        target = self.output / f"{source.stem}.txt"
+    def _transcribe_file(self, source: Path, target_name: str | None = None) -> dict:
+        target = self.output / (target_name or f"{source.stem}.txt")
         if target.exists():
             return {
                 "file": source.name, 
@@ -71,6 +71,12 @@ class TranscriptionEngine:
             path for path in self.source.iterdir()
             if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS
         )
+        # Identify files having identical names but different extensions.
+        stem_counts = {}
+
+        for path in files:
+            key = path.stem.casefold()
+            stem_counts[key] = stem_counts.get(key, 0) + 1
         if not files:
             return {"files_found": 0, "completed": 0, "skipped": 0, "results": []}
 
@@ -79,7 +85,14 @@ class TranscriptionEngine:
         results = []
         for path in files:
             try:
-                results.append(self._transcribe_file(path))
+                target_name = None
+
+                if stem_counts[path.stem.casefold()] > 1:
+                    target_name = f"{path.stem}_{path.suffix.lstrip('.').lower()}.txt"
+
+                results.append(
+                    self._transcribe_file(path, target_name)
+                )
             except Exception as exc:
                 # One corrupt media file should not stop the remaining batch.
                 results.append({"file": path.name, "status": "failed", "error": str(exc)})
