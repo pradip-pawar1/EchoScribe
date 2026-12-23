@@ -1,90 +1,67 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-from pydantic import Field, field_validator
 from pathlib import Path
 
-from engine import SingleFile, BatchFolder
-from config import Ask
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field, field_validator
 
-inputs = Ask()
-app = FastAPI()
+from api.config import Ask
+from api.engine import SingleFile, BatchFolder
+
+app = FastAPI(title="EcoScribe API", version="0.2.0")
+hardware = Ask().get_hardware_options()
+
 
 class TranscriptRequest(BaseModel):
-    source      : Path = Field(..., examples=["c:user/xyz/documents.mp4"])
-    destination : Path = Field(..., examples=["c:user/xyz/saves"])
-    model       : str = Field("base", examples=["tiny", "small", "medium", "large"])
+    source: Path = Field(..., description="Absolute path to a media file or source folder")
+    destination: Path = Field(..., description="Folder where transcript files will be saved")
+    model: str = Field("base", description="Faster-Whisper model name")
 
     @field_validator("model")
     @classmethod
-    def verify_models(cls, value):
-        '''verifys the model is valid or not'''
+    def validate_model(cls, value: str) -> str:
+        allowed = {"tiny", "base", "small", "medium", "large", "large-v2", "large-v3"}
+        normalized = value.lower().strip()
+        if normalized not in allowed:
+            raise ValueError(f"Model must be one of: {', '.join(sorted(allowed))}")
+        return normalized
 
-        MODELS = ["tiny", "base", "small", "medium", "large"]
-        if not value.lower() in MODELS:
-            raise ValueError(
-                f"model must be from {MODELS}"
-            )
-        return value.lower()
-    
 
-@app.get('/')
-def home() -> dict:
+def build_config(request: TranscriptRequest) -> dict:
     return {
-        "message":"Wlecome to Whisper Transcript"
+        "source": request.source,
+        "output": request.destination,
+        "model": request.model,
+        "device": hardware["default_device"],
+        "compute_type": hardware["default_compute_type"],
     }
 
-@app.post('/transcribe/singlefile')
-def single_file(requests: TranscriptRequest):
-    '''Method will transcribe the single file'''
 
-    hardware = inputs.get_hardware_options()
-    configs = {
-        "source"        : requests.source,
-        "output"        : requests.destination,
-        "model"         : requests.model,
-        "device"        : hardware["default_device"],
-        "compute_type"  : hardware["default_compute_type"]
-    }
+@app.get("/")
+def home():
+    return {
+        "message": "EcoScribe API is running", 
+        "hardware": hardware
+        }
 
-    engine = SingleFile(configs)
-    
+
+@app.post("/transcribe/singlefile")
+def single_file(request: TranscriptRequest):
     try:
-        result = engine.transcription()
-    except FileNotFoundError as exp:
-        raise HTTPException(
-            status_code=404,
-            detail=f"file not found \n{str(exp)}"
-        )
-
-    return {
-        "transcription status": result,
-    }
+        return SingleFile(build_config(request)).transcription()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {exc}") from exc
 
 
-@app.post('/transcribe/batchfile')
-def batch_file(requests:TranscriptRequest):
-    '''Method will transcribe the Complete folder'''
-
-    hardware = inputs.get_hardware_options()
-    configs = {
-        "source"        : requests.source,
-        "output"        : requests.destination,
-        "model"         : requests.model,
-        "device"        : hardware["default_device"],
-        "compute_type"  : hardware["default_compute_type"]
-    }
-    
-    engine = BatchFolder(configs)
-
+@app.post("/transcribe/batchfile")
+def batch_file(request: TranscriptRequest):
     try:
-        result = engine.transcription()
-
-    except FileNotFoundError as exp:
-        raise HTTPException(
-            status_code=404,
-            detail=f"File not found \n{str(exp)}"
-        )
-
-    return {
-        "transcription status" : result
-    }
+        return BatchFolder(build_config(request)).transcription()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Batch transcription failed: {exc}") from exc
