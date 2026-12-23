@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QBrush, QFont
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QFileDialog, QComboBox, QFrame, QProgressBar,
-    QMessageBox, QStackedWidget
+    QMessageBox, QStackedWidget, QScrollArea
 )
 from desktop.worker import TranscriptionWorker
 
@@ -45,8 +45,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("EcoScribe")
-        self.setMinimumSize(650, 700)
-        self.resize(760, 760)
+        self.setMinimumSize(680, 720)
+        self.resize(820, 900)
         self.source_path = None
         self.output_path = Path.home() / "Documents" / "EcoScribe Transcripts"
         self.worker = None
@@ -54,13 +54,27 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         self.setCentralWidget(central)
+
         outer = QVBoxLayout(central)
-        outer.setContentsMargins(32, 24, 32, 28)
-        outer.addStretch(1)
+        outer.setContentsMargins(20, 16, 20, 16)
+        outer.setSpacing(8)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+        outer.addWidget(scroll, 1)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(8, 8, 8, 8)
+        content_layout.addStretch(1)
 
         card = QFrame()
         card.setObjectName("mainCard")
-        card.setMaximumWidth(540)
+        card.setMaximumWidth(620)
+        card.setMinimumWidth(0)
         layout = QVBoxLayout(card)
         layout.setContentsMargins(34, 30, 34, 30)
         layout.setSpacing(16)
@@ -145,8 +159,10 @@ class MainWindow(QMainWindow):
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
 
-        outer.addWidget(card, 0, Qt.AlignHCenter)
-        outer.addStretch(1)
+        content_layout.addWidget(card, 0, Qt.AlignHCenter)
+        content_layout.addStretch(1)
+
+        scroll.setWidget(content)
 
         footer = QLabel("Runs locally on your computer • No cloud upload")
         footer.setObjectName("footer")
