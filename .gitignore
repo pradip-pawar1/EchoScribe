@@ -1,11 +1,16 @@
-# Python-generated files
+# Python cache
 __pycache__/
 *.py[oc]
+
+# Build artifacts
 build/
 dist/
-wheels/
-*.egg-info
+installer_output/
 
 # Virtual environments
 .venv
 .venv311
+
+# Personal use
+tests/plan.txt
+plan.tldr

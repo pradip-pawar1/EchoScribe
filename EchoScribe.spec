@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('logo.ico', '.')]
+datas = [('assets/logo.ico', 'assets')]
 binaries = []
 hiddenimports = ['api.main']
 tmp_ret = collect_all('faster_whisper')
@@ -43,7 +43,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['logo.ico'],
+    icon=['assets/logo.ico'],
 )
 coll = COLLECT(
     exe,

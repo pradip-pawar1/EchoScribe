@@ -46,9 +46,9 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         if getattr(sys, "frozen", False):
-            icon_path = Path(sys._MEIPASS) / "logo.ico"
+            icon_path = Path(sys._MEIPASS) / "assets" / "logo.ico"
         else:
-            icon_path = Path(__file__).resolve().parent.parent / "logo.ico"
+            icon_path = Path(__file__).resolve().parent.parent / "assets" / "logo.ico"
 
         self.setWindowIcon(QIcon(str(icon_path)))
         self.setWindowTitle("EcoScribe")
