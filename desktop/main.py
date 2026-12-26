@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from PySide6.QtGui import QIcon
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QBrush, QFont
 from PySide6.QtWidgets import (
@@ -44,6 +45,12 @@ class ModeButton(QPushButton):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        if getattr(sys, "frozen", False):
+            icon_path = Path(sys._MEIPASS) / "assets" / "logo.ico"
+        else:
+            icon_path = Path(__file__).resolve().parent.parent / "assets" / "logo.ico"
+
+        self.setWindowIcon(QIcon(str(icon_path)))
         self.setWindowTitle("EcoScribe")
         self.setMinimumSize(680, 720)
         self.resize(820, 900)
